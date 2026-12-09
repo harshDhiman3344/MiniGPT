@@ -4,51 +4,84 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-class SelfAttention(nn.Module):
+class MultiHeadAttention(nn.Module):
 
-    def __init__(self, embedding_dim, context_length):
-
+    def __init__(
+        self,
+        embedding_dim,
+        num_heads,
+        context_length
+    ):
         super().__init__()
 
-        self.embedding_dim = embedding_dim
+        assert embedding_dim % num_heads == 0
 
-        # Three learnable projections
-        self.query = nn.Linear(embedding_dim, embedding_dim, bias=False)
-        self.key = nn.Linear(embedding_dim, embedding_dim, bias=False)
-        self.value = nn.Linear(embedding_dim, embedding_dim, bias=False)
+        self.num_heads = num_heads
+        self.head_dim = embedding_dim // num_heads
 
-        # Causal mask: prevents looking at future tokens
+        # Combined Query, Key and Value projections
+        self.qkv = nn.Linear(
+            embedding_dim,
+            3 * embedding_dim,
+            bias=False
+        )
+
+        # Final output projection
+        self.projection = nn.Linear(
+            embedding_dim,
+            embedding_dim
+        )
+
+        # Causal mask
         self.register_buffer(
             "mask",
-            torch.tril(torch.ones(context_length, context_length))
+            torch.tril(
+                torch.ones(context_length, context_length)
+            )
         )
 
     def forward(self, x):
 
-        # x shape: (B, T, C)
         B, T, C = x.shape
 
-        # Generate Query, Key and Value
-        Q = self.query(x)
-        K = self.key(x)
-        V = self.value(x)
+        # Generate Q, K and V together
+        qkv = self.qkv(x)
 
-        # Calculate attention scores
+        Q, K, V = qkv.chunk(3, dim=-1)
+
+        # Split into multiple heads
+        Q = Q.view(B, T, self.num_heads, self.head_dim)
+        K = K.view(B, T, self.num_heads, self.head_dim)
+        V = V.view(B, T, self.num_heads, self.head_dim)
+
+        # Rearrange dimensions
+        Q = Q.transpose(1, 2)
+        K = K.transpose(1, 2)
+        V = V.transpose(1, 2)
+
+        # Attention scores
         scores = Q @ K.transpose(-2, -1)
 
-        # Scale scores
-        scores = scores / (C ** 0.5)
+        scores = scores / (self.head_dim ** 0.5)
 
-        # Apply causal mask
+        # Causal masking
         scores = scores.masked_fill(
             self.mask[:T, :T] == 0,
             float("-inf")
         )
 
-        # Convert scores into attention weights
+        # Attention weights
         weights = F.softmax(scores, dim=-1)
 
-        # Combine values using attention weights
+        # Weighted values
         output = weights @ V
+
+        # Combine heads
+        output = output.transpose(1, 2).contiguous()
+
+        output = output.view(B, T, C)
+
+        # Final projection
+        output = self.projection(output)
 
         return output

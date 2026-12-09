@@ -1,23 +1,25 @@
 
 import torch
 
-from model.attention import SelfAttention
+from model.attention import MultiHeadAttention
 
-# Configuration
+
 batch_size = 4
 context_length = 8
 embedding_dim = 128
+num_heads = 4
 
-# Random input embeddings
+# Random input
 x = torch.randn(
     batch_size,
     context_length,
     embedding_dim
 )
 
-# Create attention layer
-attention = SelfAttention(
+# Create multi-head attention
+attention = MultiHeadAttention(
     embedding_dim=embedding_dim,
+    num_heads=num_heads,
     context_length=context_length
 )
 
@@ -27,7 +29,7 @@ output = attention(x)
 print("Input shape:", x.shape)
 print("Output shape:", output.shape)
 
-print("\nFirst token output:")
-print(output[0][0])
+print("\nNumber of heads:", num_heads)
+print("Dimensions per head:", embedding_dim // num_heads)
 
-print("\nSelf-attention working!")
+print("\nMulti-head attention working!")
