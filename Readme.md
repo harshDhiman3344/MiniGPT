@@ -2,7 +2,6 @@
 
 A small GPT-style language model built from scratch using Python and PyTorch, trained on the text of *Project Hail Mary*.
 
-MiniGPT implements the core components of a decoder-only Transformer, including token and positional embeddings, causal self-attention, feed-forward networks, residual connections, and next-token prediction.
 
 The goal of this project is to understand how GPT-like language models work by building one from the ground up, rather than relying on pretrained models or high-level language-modeling libraries.
 
